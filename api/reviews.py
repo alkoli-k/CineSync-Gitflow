@@ -7,10 +7,10 @@ import certifi
 
 from .config import KP_API_KEY, KP_DEV_BASE, REVIEW_TYPE_MAP
 
-
-def _format_review(rev: dict, max_length: int, review_type: str | None) -> dict | None:
+#обработка 1 отзыва
+def _format_review(rev: dict, max_length: int, review_type: str | None) -> dict | None:#словарь 1 отз
     raw_text = rev.get("review") or (rev.get("title") if review_type else "") or ""
-    text = re.sub(r"<[^>]+>", "", raw_text).strip()
+    text = re.sub(r"<[^>]+>", "", raw_text).strip()#зачист
     if not text:
         return None
     if len(text) > max_length:
@@ -22,25 +22,26 @@ def _format_review(rev: dict, max_length: int, review_type: str | None) -> dict 
     }
 
 
-async def _request_reviews(
+async def _request_reviews(#обработка отзыва по типу из кп
     session: aiohttp.ClientSession,
     headers: dict,
     params: dict,
     max_length: int,
     review_type: str | None = None,
 ) -> list[dict]:
-    async with session.get(f"{KP_DEV_BASE}/review", headers=headers, params=params) as resp:
+    async with session.get(f"{KP_DEV_BASE}/review", headers=headers, params=params)#оправляет зап с клч и парам  
+    as resp:
         if resp.status != 200:
             return []
         data = await resp.json()
         reviews = []
-        for rev in data.get("docs") or []:
+        for rev in data.get("docs") or []:#да словарь под док сп отзыв
             review = _format_review(rev, max_length, review_type)
             if review:
                 reviews.append(review)
         return reviews
 
-
+#загр до 2х отзывов для 1 ф
 async def _fetch_reviews(session: aiohttp.ClientSession, kp_id: int, headers: dict) -> list[dict]:
     try:
         reviews = await _request_reviews(session, headers, {"movieId": kp_id, "limit": 2}, 260)
@@ -52,7 +53,7 @@ async def _fetch_reviews(session: aiohttp.ClientSession, kp_id: int, headers: di
     return [{"author": "Кинопоиск", "type": "NEUTRAL", "text": "Отзывов пока немного, станьте первыми!"}]
 
 
-async def fetch_reviews_from_kp(kp_id: int) -> list[dict]:
+async def fetch_reviews_from_kp(kp_id: int) -> list[dict]:#отдельная загрузка по id
     headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}
 
     async def fetch_by_type(
