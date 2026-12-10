@@ -1,44 +1,68 @@
 import asyncio
+import ssl
+
 import aiohttp
+import certifi
 
 from .config import KP_API_KEY, KP_DEV_BASE, GENRE_TO_KP_DEV
 from .fallback import get_all_fallback_movies
-from .formatter import _format_kp_dev_doc
+from .formatter import _format_kp_dev_doc, _format_movie_fields
+
+
+async def _fetch_movie_batch(
+    genres: list[str], min_year: int, limit: int, *, include_reviews: bool
+) -> list[dict]:
+    if not KP_API_KEY:
+        return []
+
+    headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}
+    params: list[tuple[str, str]] = [
+        ("limit", str(limit)),
+        ("type", "movie"),
+        ("rating.kp", "6.2-10"),
+        ("sortField", "votes.kp"),
+        ("sortType", "-1"),
+        ("notNullFields", "description"),
+        ("notNullFields", "poster.url"),
+    ]
+    if min_year > 1900:
+        params.append(("year", f"{min_year}-2026"))
+    for genre in genres[:2]:
+        mapped = GENRE_TO_KP_DEV.get(genre)
+        if mapped:
+            params.append(("genres.name", mapped))
+
+    try:
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+        timeout = aiohttp.ClientTimeout(total=12)
+        async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
+            async with session.get(f"{KP_DEV_BASE}/movie", headers=headers, params=params) as resp:
+                if resp.status != 200:
+                    return []
+                data = await resp.json()
+
+            docs_with_ids = [doc for doc in (data.get("docs") or []) if doc.get("id")]
+            if include_reviews:
+                return await asyncio.gather(*(
+                    _format_kp_dev_doc(session, doc, headers) for doc in docs_with_ids
+                ))
+            return [_format_movie_fields(doc) for doc in docs_with_ids]
+    except Exception as exc:
+        print(f"[API] Ошибка запроса фильмов: {exc}")
+        return []
+
+
+async def fetch_movies_from_kp(
+    genres: list[str] | None = None, min_year: int = 0, limit: int = 20
+) -> list[dict]:
+    return await _fetch_movie_batch(genres or [], min_year, limit, include_reviews=False)
+
 
 async def fetch_movies_by_genres(selected_genres: list[str], limit: int = 6) -> list[dict]:
-    if KP_API_KEY:
-        headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}
-        params = [
-            ("limit", str(limit)),
-            ("type", "movie"),
-            ("rating.kp", "6.5-10"),
-            ("sortField", "votes.kp"),
-            ("sortType", "-1"),
-            ("notNullFields", "poster.url"),
-            ("notNullFields", "description"),
-        ]
-        # Передаем первый выбранный жанр для фильтрации
-        for g in selected_genres:
-            mapped = GENRE_TO_KP_DEV.get(g)
-            if mapped:
-                params.append(("genres.name", mapped))
-                break
-
-        try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-                async with session.get(f"{KP_DEV_BASE}/movie", headers=headers, params=params) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        docs = data.get("docs", [])
-                        if docs:
-                            tasks = [_format_kp_dev_doc(session, doc, headers) for doc in docs]
-                            movies = await asyncio.gather(*tasks)
-                            print(f"[API] Kinopoisk.dev вернул {len(movies)} фильмов.")
-                            return list(movies)
-                    else:
-                        print(f"[API] Kinopoisk.dev статус {resp.status}, переход на локальную базу.")
-        except Exception as e:
-            print(f"[API] Ошибка Kinopoisk.dev: {e}")
+    movies = await _fetch_movie_batch(selected_genres, 0, limit, include_reviews=True)
+    if movies:
+        return movies
 
     # Локальный фоллбэк
     all_movies = get_all_fallback_movies()
@@ -54,7 +78,10 @@ async def fetch_movies_by_titles(titles: list[str]) -> list[dict]:
     if KP_API_KEY:
         headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}
         try:
-            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as session:
+            ssl_context = ssl.create_default_context(cafile=certifi.where())
+            connector = aiohttp.TCPConnector(ssl=ssl_context)
+            timeout = aiohttp.ClientTimeout(total=20)
+            async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
                 async def search_one(title: str):
                     async with session.get(
                         f"{KP_DEV_BASE}/movie/search",
