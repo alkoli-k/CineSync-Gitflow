@@ -23,7 +23,7 @@ def _format_movie_fields(doc: dict) -> dict:
 
     # Трейлер с YouTube
     trailer_id = ""
-    videos = (doc.get("videos") or {}).get("trailers") or []
+    videos = (doc.get("videos") or {}).get("trailers") or []#словарь с видео внутри список с трейлерами
     for vid in videos:
         vid_id = _extract_youtube_id(vid.get("url", ""))
         if vid_id:
