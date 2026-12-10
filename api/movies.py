@@ -6,7 +6,7 @@ import certifi
 
 from .config import KP_API_KEY, KP_DEV_BASE, GENRE_TO_KP_DEV
 from .fallback import get_all_fallback_movies
-from .formatter import _format_kp_dev_doc, _format_movie_fields
+from .formatter import _format_kp_dev_doc, _format_movie_fields#отз и поля ф
 
 
 async def _fetch_movie_batch(
@@ -15,7 +15,7 @@ async def _fetch_movie_batch(
     if not KP_API_KEY:
         return []
 
-    headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}
+    headers = {"X-API-KEY": KP_API_KEY, "Accept": "application/json"}#заголовок запр
     params: list[tuple[str, str]] = [
         ("limit", str(limit)),
         ("type", "movie"),
@@ -32,7 +32,7 @@ async def _fetch_movie_batch(
         if mapped:
             params.append(("genres.name", mapped))
 
-    try:
+    try:#отправка запроса
         ssl_context = ssl.create_default_context(cafile=certifi.where())
         connector = aiohttp.TCPConnector(ssl=ssl_context)
         timeout = aiohttp.ClientTimeout(total=12)
@@ -42,7 +42,7 @@ async def _fetch_movie_batch(
                     return []
                 data = await resp.json()
 
-            docs_with_ids = [doc for doc in (data.get("docs") or []) if doc.get("id")]
+            docs_with_ids = [doc for doc in (data.get("docs") or []) if doc.get("id")]# начало сборки карточки
             if include_reviews:
                 return await asyncio.gather(*(
                     _format_kp_dev_doc(session, doc, headers) for doc in docs_with_ids
@@ -58,13 +58,13 @@ async def fetch_movies_from_kp(
 ) -> list[dict]:
     return await _fetch_movie_batch(genres or [], min_year, limit, include_reviews=False)
 
-
+# передает жанр и лимит соб к
 async def fetch_movies_by_genres(selected_genres: list[str], limit: int = 6) -> list[dict]:
     movies = await _fetch_movie_batch(selected_genres, 0, limit, include_reviews=True)
     if movies:
         return movies
 
-    # Локальный фоллбэк
+    # лок если нет онл
     all_movies = get_all_fallback_movies()
     if not selected_genres:
         return all_movies[:limit]
