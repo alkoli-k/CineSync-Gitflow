@@ -1,9 +1,22 @@
-import os
-from pathlib import Path
+"""
+config.py — конфигурация базы данных и параметры безопасности.
+
+Файл хранит только константы,
+которые используют остальные модули пакета database.
+
+Что здесь задаётся:
+  - путь к файлу SQLite (cinesync.db);
+  - параметры алгоритма PBKDF2 для хэширования паролей.
+"""
+import os # Подключаем модуль для работы с переменными окружения (настройками системы)
+from pathlib import Path # Подключаем удобный инструмент для работы с путями к файлам
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = os.getenv("CINESYNC_DB_PATH", str(BASE_DIR / "cinesync.db"))
 
-PBKDF2_ALGORITHM = "sha256"
-PBKDF2_ITERATIONS = 100_000
-SALT_BYTES = 16 
+PBKDF2_ALGORITHM = "sha256" #Хеш-функция внутри PBKDF2
+PBKDF2_ITERATIONS = 100_000 #Число итераций (100k — разумный баланс скорость/безопасность)
+SALT_BYTES = 16 #Длина соли: 16 байт = 128 бит
+
+# PBKDF2 — способ «замедлить» перебор паролей.
+# Чем больше вариантов, тем дольше злоумышленнику подбирать пароль.

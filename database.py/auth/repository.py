@@ -1,60 +1,102 @@
-import json
+"""
+Репозиторий пользователей.
+
+Содержит операции регистрации, аутентификации и получения данных пользователя.
+Все функции асинхронные и работают через aiosqlite.
+"""
+"""
+Операции с пользователями: регистрация, вход, получение данных.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
 import aiosqlite
-from database.auth.security import hash_password
+
+from database.auth.security import hash_password, verify_password
 from database.config import DB_PATH
 
-async def register_user(
-    username: str, password: str, fav_genres: list, fav_movies: str
-) -> tuple[bool, dict | str]:
-    username = username.strip()
-    if len(username) < 2 or len(password) < 4:
-        return False, "Логин от 2 символов, пароль от 4 символов."
 
-    pwd_hash, salt_hex = hash_password(password)
-    try:
-        async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute(
+async def create_user(username: str, password: str) -> Optional[int]:
+    """
+    Регистрирует пользователя.
+
+    Returns:
+        id нового пользователя или None, если имя уже занято.
+    """
+    password_hash, salt = hash_password(password)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        try:
+            cursor = await db.execute(
                 """
-                INSERT INTO users (username, password_hash, salt, fav_genres, fav_movies)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO users (username, password_hash, salt)
+                VALUES (?, ?, ?)
                 """,
-                (
-                    username,
-                    pwd_hash,
-                    salt_hex,
-                    json.dumps(fav_genres, ensure_ascii=False),
-                    fav_movies.strip(),
-                ),
+                (username, password_hash, salt),
             )
             await db.commit()
-        return True, {
-            "username": username,
-            "fav_genres": fav_genres,
-            "fav_movies": fav_movies.strip(),
-        }
-    except aiosqlite.IntegrityError:
-        return False, "Пользователь с таким логином уже существует."
+            return cursor.lastrowid
+        except aiosqlite.IntegrityError:
+            return None
 
 
-async def login_user(username: str, password: str) -> tuple[bool, dict | str]:
-    username = username.strip()
+async def authenticate_user(
+    username: str,
+    password: str,
+) -> Optional[dict[str, Any]]:
+    """
+    Проверяет логин и пароль.
+
+    Returns:
+        dict с данными пользователя или None.
+    """
     async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+
         cursor = await db.execute(
-            "SELECT username, password_hash, salt, fav_genres, fav_movies FROM users WHERE username = ?",
             (username,),
         )
         row = await cursor.fetchone()
 
-    if not row:
-        return False, "Пользователь не найден."
+        if row is None:
+            return None
 
-    db_username, db_hash, salt_hex, fav_genres_raw, fav_movies = row
-    check_hash, _ = hash_password(password, bytes.fromhex(salt_hex))
-    if check_hash != db_hash:
-        return False, "Неверный пароль."
+        if not verify_password(password, row["password_hash"], row["salt"]):
+            return None
 
-    return True, {
-        "username": db_username,
-        "fav_genres": json.loads(fav_genres_raw or "[]"),
-        "fav_movies": fav_movies or "",
-    }
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "fav_genres": row["fav_genres"],
+            "fav_movies": row["fav_movies"],
+            "created_at": row["created_at"],
+        }
+
+
+async def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
+    """Возвращает пользователя по id."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(,
+            (user_id,),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row else None
+
+
+async def get_user_by_username(username: str) -> Optional[dict[str, Any]]:
+    """Возвращает пользователя по имени."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            """
+            SELECT id, username, fav_genres, fav_movies, created_at
+            FROM users
+            WHERE username = ?
+            """,
+            (username,),
+        )
+        row = await cursor.fetchone()
+        return dict(row) if row else None
