@@ -13,3 +13,8 @@ __all__ = [
     "save_match",
     "get_user_matches",
 ]
+"""Объединяет функции из movies.py, reviews.py и
+matches.py в единый интерфейс пакета repositories.
+
+Корневой __init__.py делает саму директорию импортируемым пакетом
+Python."""

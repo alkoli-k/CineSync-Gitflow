@@ -50,3 +50,22 @@ async def get_user_matches(username: str) -> list[dict]:
                 "matched_at": matched_at,
             })
     return history
+"""save_swipe(room_name: str, username: str, movie_id: int, liked:
+bool) -> None:
+Записывает голос пользователя в таблицу swipes. Выражение 1 if liked
+else 0 преобразует True/False в целое число для SQLite.
+
+save_match(room_name: str, movie_id: int, users: list[str]) ->
+None:
+Сохраняет совпавший фильм и список пользователей в таблицу matches.
+
+get_user_matches(username: str) -> list[dict]:
+Выполняет SQL-запрос с LEFT JOIN movies mv ON m.movie_id =
+mv.kp_id — объединяет таблицу матчей matches (псевдоним m) с
+таблицей фильмов movies (псевдоним mv). Использование LEFT JOIN
+гарантирует, что запись о матче вернётся даже в том случае, если сам
+фильм по какой-то причине был удалён из movies.
+ORDER BY m.id DESC LIMIT 30 — берёт 30 самых свежих совпадений.
+В цикле проверяет if username in users_list or not username:,
+оставляя только те матчи, в которых участвовал конкретный пользователь
+(или все, если передана пустая строка)."""
