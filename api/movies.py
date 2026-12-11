@@ -53,12 +53,12 @@ async def _fetch_movie_batch(
         return []
 
 
-async def fetch_movies_from_kp(
+async def fetch_movies_from_kp(#передает жанр лимит и мин год в бэнч
     genres: list[str] | None = None, min_year: int = 0, limit: int = 20
 ) -> list[dict]:
     return await _fetch_movie_batch(genres or [], min_year, limit, include_reviews=False)
 
-# передает жанр и лимит соб к
+# соб карт
 async def fetch_movies_by_genres(selected_genres: list[str], limit: int = 6) -> list[dict]:
     movies = await _fetch_movie_batch(selected_genres, 0, limit, include_reviews=True)
     if movies:
