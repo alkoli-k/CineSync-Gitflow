@@ -1,20 +1,26 @@
-from database.auth import login_user, register_user
-from database.config import DB_PATH
-from database.repositories import (
-    get_room_matches,
-    log_room,
-    log_watch_session,
+from .auth import authenticate_user, register_user
+from .repositories import (
+    get_movies_filtered,
+    get_reviews,
+    get_user_matches,
     save_match,
+    save_movies_bulk,
+    save_reviews,
+    save_swipe,
 )
-from database.schema import init_db
+from .repositories.movies import get_movies_count
+from .schema import init_db
 
 __all__ = [
-    "DB_PATH",
-    "init_db",
+    "authenticate_user",
     "register_user",
-    "login_user",
-    "log_room",
+    "get_movies_filtered",
+    "get_movies_count",
+    "get_reviews",
+    "get_user_matches",
     "save_match",
-    "log_watch_session",
-    "get_room_matches",
+    "save_movies_bulk",
+    "save_reviews",
+    "save_swipe",
+    "init_db",
 ]

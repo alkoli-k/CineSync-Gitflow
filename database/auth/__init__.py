@@ -1,4 +1,11 @@
-from database.auth.repository import login_user, register_user
-from database.auth.security import hash_password
+#Пакет аутентификации.
 
-__all__ = ["hash_password", "register_user", "login_user"]
+from .users import register_user, authenticate_user
+
+__all__ = ["register_user", "authenticate_user"]
+"""Файл __init__.py превращает папку auth/ в пакет Python.
+
+Реэкспортирует register_user и authenticate_user, чтобы их можно было
+импортировать напрямую из auth, не указывая внутренний файл .users.
+
+Список __all__ определяет, какие имена считаются публичным API этого пакета."""
