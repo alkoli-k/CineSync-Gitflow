@@ -136,3 +136,9 @@ mode !=
 
 if len(result) >= limit: break — прекращает обход, как только набрано
 нужное количество фильмов (limit)."""
+
+async def get_movies_count() -> int:
+    async with aiosqlite.connect(DB_PATH) as conn:
+        async with conn.execute("SELECT COUNT(*) FROM movies") as cursor:
+            row = await cursor.fetchone()
+            return row[0]

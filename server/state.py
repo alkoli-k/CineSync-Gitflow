@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from websockets.server import WebSocketServerProtocol
-from database import Database
+import database as db
 
 
 @dataclass
@@ -60,6 +60,5 @@ class Room:
         }
 
 
-db = Database()
 ROOMS: dict[str, Room] = {}
 ONLINE_USERS: dict[WebSocketServerProtocol, dict] = {}

@@ -29,8 +29,9 @@ async def _request_reviews(#обработка отзыва по типу из �
     max_length: int,
     review_type: str | None = None,
 ) -> list[dict]:
-    async with session.get(f"{KP_DEV_BASE}/review", headers=headers, params=params)#оправляет зап с клч и парам  
-    as resp:
+    async with session.get(
+        f"{KP_DEV_BASE}/review", headers=headers, params=params
+    ) as resp:
         if resp.status != 200:
             return []
         data = await resp.json()
