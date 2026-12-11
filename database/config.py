@@ -1,11 +1,8 @@
 """Конфигурация базы данных."""
 
-import os #подключает стандартный модуль Python для взаимодействия с операционной системой и переменными окружения.
+import os
+from pathlib import Path
 
-# Путь к файлу БД.
-DB_PATH = os.getenv("CINESYNC_DB_PATH", "cinesync.db")
-"""
-ищет переменную окружения CINESYNC_DB_PATH. Если она задана в системе
-(например, на сервере или в тестах), берёт её значение; если нет — использует
-строку по умолчанию "cinesync.db"
-."""
+DB_PATH = os.getenv(
+    "CINESYNC_DB_PATH", str(Path(__file__).resolve().parents[1] / "cinesync.db")
+)

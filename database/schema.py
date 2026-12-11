@@ -10,6 +10,19 @@ from .config import DB_PATH #относительный импорт (точка
 async def init_db() -> None: #объявляет асинхронную функцию, которая ничего не возвращает (None).
     """Создаёт все необходимые таблицы."""
     async with aiosqlite.connect(DB_PATH) as conn: #синхронный контекстный менеджер: открывает соединение с файлом БД и гарантированно закрывает его после выхода из блока async with, даже если внутри произойдёт ошибка.
+        await conn.execute("BEGIN IMMEDIATE")
+
+        async with conn.execute("PRAGMA table_info(users)") as cursor:
+            user_columns = {row[1] for row in await cursor.fetchall()}
+        if "fav_genres" in user_columns and "favorite_genres" not in user_columns:
+            await conn.execute("ALTER TABLE users RENAME COLUMN fav_genres TO favorite_genres")
+
+        async with conn.execute("PRAGMA table_info(matches)") as cursor:
+            match_columns = {row[1] for row in await cursor.fetchall()}
+        if "room_code" in match_columns:
+            # Старые матчи хранят название фильма и не имеют идентификатора Кинопоиска.
+            await conn.execute("ALTER TABLE matches RENAME TO legacy_matches")
+
         # Пользователи
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
