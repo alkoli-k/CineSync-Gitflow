@@ -3,13 +3,13 @@
 Содержит функцию init_db(), которая вызывается один раз при старте.
 """
 
-import aiosqlite
-from .config import DB_PATH
+import aiosqlite #import aiosqlite — импортирует библиотеку для асинхронной работы с SQLite
+from .config import DB_PATH #относительный импорт (точка . означает «из текущей папки») константы DB_PATH из соседнего файла config.py.
 
 
-async def init_db() -> None:
+async def init_db() -> None: #объявляет асинхронную функцию, которая ничего не возвращает (None).
     """Создаёт все необходимые таблицы."""
-    async with aiosqlite.connect(DB_PATH) as conn:
+    async with aiosqlite.connect(DB_PATH) as conn: #синхронный контекстный менеджер: открывает соединение с файлом БД и гарантированно закрывает его после выхода из блока async with, даже если внутри произойдёт ошибка.
         # Пользователи
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -71,5 +71,5 @@ async def init_db() -> None:
             )
         """)
 
-        await conn.commit()
+        await conn.commit() #фиксирует транзакцию (окончательно записывает созданные таблицы в файл на диске).
     print("[БД] SQLite база данных инициализирована.")
