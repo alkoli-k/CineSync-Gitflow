@@ -7,7 +7,7 @@ def build_watch_links(title: str, kp_id: int | None = None) -> list[dict]:
     links = []
     if kp_id:
         links.append({
-            "name": "Кинопоиск", 
+            "name": "Кинопоиск",
             "url": f"https://www.kinopoisk.ru/film/{kp_id}/"})
     links.extend([
         {"name": "Иви", "url": f"https://www.ivi.ru/search/?q={query}"},
