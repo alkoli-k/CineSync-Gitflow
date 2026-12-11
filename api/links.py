@@ -3,10 +3,12 @@ import urllib.parse
 
 
 def build_watch_links(title: str, kp_id: int | None = None) -> list[dict]:
-    query = urllib.parse.quote(title)
+    query = urllib.parse.quote(title)#кодирует названия для поиск сс
     links = []
     if kp_id:
-        links.append({"name": "Кинопоиск", "url": f"https://www.kinopoisk.ru/film/{kp_id}/"})
+        links.append({
+            "name": "Кинопоиск", 
+            "url": f"https://www.kinopoisk.ru/film/{kp_id}/"})
     links.extend([
         {"name": "Иви", "url": f"https://www.ivi.ru/search/?q={query}"},
         {"name": "Okko", "url": f"https://okko.tv/search/{query}"},
