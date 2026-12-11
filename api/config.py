@@ -1,9 +1,11 @@
 import os
 
-KP_API_KEY = os.getenv("KP_API_KEY", "")#ключ доступа к API
-KP_DEV_BASE = "https://api.kinopoisk.dev/v1.4"#адрес API
+KP_API_KEY = os.getenv("KP_API_KEY", "").strip() #api ключ
+KP_DEV_BASE = os.getenv( #url адрес
+    "KP_BASE_URL", "https://api.poiskkino.dev/v1.4"
+).rstrip("/")
 
-#преобразование названий жанров
+#преобразование названий жанров в сп
 GENRE_TO_KP_DEV = {
     "Хоррор": "ужасы",
     "Фантастика": "фантастика",
