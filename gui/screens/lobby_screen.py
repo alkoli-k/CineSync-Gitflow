@@ -2,135 +2,117 @@
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
-    QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
-
-from ..config import AVAILABLE_GENRES
 
 
 class LobbyScreen(QWidget):
-    join_room_requested = pyqtSignal(str)       # room code
-    submit_prefs_requested = pyqtSignal(list)   # genres
-    start_requested = pyqtSignal(list)          # genres
+    create_room_requested = pyqtSignal(str, str, int)
+    join_room_requested = pyqtSignal(str, str)
+    refresh_rooms_requested = pyqtSignal()
+    history_requested = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        main = QVBoxLayout(self)
-        main.setContentsMargins(24, 20, 24, 20)
-        main.setSpacing(16)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 24, 24, 24)
+        root.setSpacing(16)
 
-        header = QHBoxLayout()
+        top = QHBoxLayout()
         self.profile_lbl = QLabel("Профиль")
         self.profile_lbl.setStyleSheet("font-size: 16px; font-weight: bold; color: #d4a33d;")
-        header.addWidget(self.profile_lbl)
-        header.addStretch()
-        main.addLayout(header)
+        hist_btn = QPushButton("История мэтчей")
+        hist_btn.clicked.connect(self.history_requested.emit)
+        top.addWidget(self.profile_lbl)
+        top.addStretch()
+        top.addWidget(hist_btn)
+        root.addLayout(top)
 
-        body = QHBoxLayout()
-        body.setSpacing(18)
-        body.addWidget(self._build_left_card())
-        body.addWidget(self._build_right_card(), stretch=1)
-        main.addLayout(body)
+        cols = QHBoxLayout()
+        cols.setSpacing(16)
 
-    def _build_left_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("Card")
-        card.setFixedWidth(320)
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(18, 18, 18, 18)
-        lay.setSpacing(12)
+        left_card = QFrame()
+        left_card.setObjectName("Card")
+        left_lay = QVBoxLayout(left_card)
+        left_lay.setContentsMargins(16, 16, 16, 16)
+        left_lay.setSpacing(10)
 
-        step_lbl = QLabel("1. Подключение к комнате")
-        step_lbl.setStyleSheet("font-weight: bold; font-size: 15px; background: transparent;")
-        lay.addWidget(step_lbl)
+        hdr = QHBoxLayout()
+        hdr.addWidget(QLabel("Активные комнаты"))
+        ref_btn = QPushButton("Обновить")
+        ref_btn.clicked.connect(self.refresh_rooms_requested.emit)
+        hdr.addStretch()
+        hdr.addWidget(ref_btn)
+        left_lay.addLayout(hdr)
 
-        self.room_input = QLineEdit(placeholderText="Код комнаты (например: 123)")
-        self.join_room_btn = QPushButton("Войти в комнату")
-        self.join_room_btn.clicked.connect(self._emit_join)
+        self.rooms_list = QListWidget()
+        self.rooms_list.itemClicked.connect(self._on_room_selected)
+        left_lay.addWidget(self.rooms_list)
 
-        self.members_lbl = QLabel("Участники комнаты:\n— пока не подключены —")
-        self.members_lbl.setWordWrap(True)
-        self.members_lbl.setStyleSheet("color: #b5b5bb; background: transparent; padding-top: 8px;")
+        self.join_name_input = QLineEdit(placeholderText="Название комнаты")
+        self.join_pass_input = QLineEdit(placeholderText="Пароль (если установлен)")
+        self.join_pass_input.setEchoMode(QLineEdit.EchoMode.Password)
+        join_btn = QPushButton("Войти в комнату")
+        join_btn.setObjectName("PrimaryBtn")
+        join_btn.clicked.connect(
+            lambda: self.join_room_requested.emit(self.join_name_input.text(), self.join_pass_input.text())
+        )
+        left_lay.addWidget(self.join_name_input)
+        left_lay.addWidget(self.join_pass_input)
+        left_lay.addWidget(join_btn)
 
-        lay.addWidget(self.room_input)
-        lay.addWidget(self.join_room_btn)
-        lay.addWidget(self.members_lbl)
-        lay.addStretch()
-        return card
+        right_card = QFrame()
+        right_card.setObjectName("Card")
+        right_lay = QVBoxLayout(right_card)
+        right_lay.setContentsMargins(16, 16, 16, 16)
+        right_lay.setSpacing(10)
 
-    def _build_right_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("Card")
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(20, 18, 20, 18)
-        lay.setSpacing(14)
+        right_lay.addWidget(QLabel("Создать новую комнату"))
+        self.create_name_input = QLineEdit(placeholderText="Название комнаты (от 2 символов)")
+        self.create_pass_input = QLineEdit(placeholderText="Пароль (необязательно)")
+        self.create_pass_input.setEchoMode(QLineEdit.EchoMode.Password)
 
-        step_lbl = QLabel("2. Выберите жанры на вечер")
-        step_lbl.setStyleSheet("font-weight: bold; font-size: 15px; background: transparent;")
-        hint_lbl = QLabel("Если ничего не отмечать, сервер автоматически возьмет любимые жанры из ваших профилей.")
-        hint_lbl.setWordWrap(True)
-        hint_lbl.setStyleSheet("color: #9e9ea4; background: transparent;")
-        lay.addWidget(step_lbl)
-        lay.addWidget(hint_lbl)
+        max_row = QHBoxLayout()
+        max_row.addWidget(QLabel("Максимум участников (2–8):"))
+        self.max_users_spin = QSpinBox()
+        self.max_users_spin.setRange(2, 8)
+        self.max_users_spin.setValue(4)
+        max_row.addWidget(self.max_users_spin)
 
-        grid = QGridLayout()
-        grid.setVerticalSpacing(14)
-        grid.setHorizontalSpacing(20)
-        self.genre_checks: list[QCheckBox] = []
-        for idx, genre in enumerate(AVAILABLE_GENRES):
-            cb = QCheckBox(genre)
-            cb.setStyleSheet("font-size: 15px; background: transparent;")
-            self.genre_checks.append(cb)
-            grid.addWidget(cb, idx // 2, idx % 2)
-        lay.addLayout(grid)
-        lay.addStretch()
+        create_btn = QPushButton("Создать комнату")
+        create_btn.setObjectName("PrimaryBtn")
+        create_btn.clicked.connect(
+            lambda: self.create_room_requested.emit(
+                self.create_name_input.text(),
+                self.create_pass_input.text(),
+                self.max_users_spin.value(),
+            )
+        )
 
-        row = QHBoxLayout()
-        self.ready_btn = QPushButton("Подтвердить жанры (Готов)")
-        self.ready_btn.setEnabled(False)
-        self.ready_btn.clicked.connect(lambda: self.submit_prefs_requested.emit(self.selected_genres()))
+        right_lay.addWidget(self.create_name_input)
+        right_lay.addWidget(self.create_pass_input)
+        right_lay.addLayout(max_row)
+        right_lay.addWidget(create_btn)
+        right_lay.addStretch()
 
-        self.start_btn = QPushButton("Начать выбор фильмов")
-        self.start_btn.setObjectName("PrimaryBtn")
-        self.start_btn.setEnabled(False)
-        self.start_btn.clicked.connect(lambda: self.start_requested.emit(self.selected_genres()))
+        cols.addWidget(left_card, 3)
+        cols.addWidget(right_card, 2)
+        root.addLayout(cols)
 
-        row.addWidget(self.ready_btn)
-        row.addWidget(self.start_btn)
-        lay.addLayout(row)
+    def set_profile(self, username: str, genres: list[str]):
+        g_str = ", ".join(genres) if genres else "любые"
+        self.profile_lbl.setText(f"Игрок: {username} | Жанры: {g_str}")
 
-        self.status_lbl = QLabel("")
-        self.status_lbl.setStyleSheet("color: #d4a33d; background: transparent;")
-        lay.addWidget(self.status_lbl)
-        return card
+    def update_rooms(self, rooms: list[dict]):
+        self.rooms_list.clear()
+        for r in rooms:
+            lock = "🔒 " if r.get("has_password") else "🔓 "
+            status = "Ожидание" if r.get("status") == "waiting" else "Идёт игра"
+            text = f"{lock}{r['name']} — {r['users_count']}/{r['max_users']} чел. [{status}] (хост: {r['host']})"
+            item = QListWidgetItem(text)
+            item.setData(256, r["name"])
+            self.rooms_list.addItem(item)
 
-    # ---- публичный интерфейс ----
-    def selected_genres(self) -> list[str]:
-        return [cb.text() for cb in self.genre_checks if cb.isChecked()]
-
-    def set_profile(self, username: str, fav_genres: list[str]):
-        favs = ", ".join(fav_genres) or "не выбраны"
-        self.profile_lbl.setText(f"Пользователь: {username}  |  Любимые жанры: {favs}")
-        for cb in self.genre_checks:
-            cb.setChecked(cb.text() in fav_genres)
-
-    def set_members(self, room: str, members: list[dict]):
-        lines = [f"Участники комнаты {room}:"]
-        for m in members:
-            mark = "Готов" if m["ready"] else "выбирает..."
-            note = f" ({', '.join(m['genres'])})" if m.get("genres") else ""
-            lines.append(f"• {m['username']} — {mark}{note}")
-        self.members_lbl.setText("\n".join(lines))
-
-    def set_actions_enabled(self, enabled: bool):
-        self.ready_btn.setEnabled(enabled)
-        self.start_btn.setEnabled(enabled)
-
-    def set_status(self, text: str):
-        self.status_lbl.setText(text)
-
-    def _emit_join(self):
-        room = self.room_input.text().strip()
-        if room:
-            self.join_room_requested.emit(room)
+    def _on_room_selected(self, item: QListWidgetItem):
+        self.join_name_input.setText(item.data(256) or "")

@@ -1,156 +1,99 @@
 """Экран 3: мэтч, трейлер и ссылки «где посмотреть»."""
 
+import asyncio
+import urllib.parse
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
-
-try:
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    HAS_WEBENGINE = True
-except ImportError:
-    HAS_WEBENGINE = False
-
-PLAYER_HTML = """
-<!DOCTYPE html>
-<html>
-<body style="margin:0; background:#000; overflow:hidden;">
-    <iframe id="ytplayer" width="100%" height="100%" style="position:fixed; inset:0; border:0;"
-        src="https://www.youtube.com/embed/{trailer_id}?enablejsapi=1&rel=0"
-        allow="autoplay; encrypted-media" allowfullscreen>
-    </iframe>
-    <script>
-        function controlVideo(funcName) {{
-            var iframe = document.getElementById('ytplayer');
-            if (iframe && iframe.contentWindow) {{
-                iframe.contentWindow.postMessage(
-                    JSON.stringify({{"event": "command", "func": funcName, "args": []}}),
-                    "*"
-                );
-            }}
-        }}
-    </script>
-</body>
-</html>
-"""
-
-NO_TRAILER_HTML = (
-    "<body style='background:#1e1e1e;color:#fff;font-family:sans-serif;display:flex;"
-    "align-items:center;justify-content:center;height:100vh;'>"
-    "Трейлер не найден — откройте поиск в браузере кнопкой ниже.</body>"
-)
+from ..media import format_movie_html, load_poster_into_label
 
 
 class MatchScreen(QWidget):
-    back_requested = pyqtSignal()
-    sync_requested = pyqtSignal(str)   # "play" / "pause"
+    continue_swiping_requested = pyqtSignal()
+    return_to_room_requested = pyqtSignal()
+    leave_room_requested = pyqtSignal()
 
     def __init__(self):
         super().__init__()
-        self.matched_movie: dict | None = None
+        self._movie: dict | None = None
 
-        main = QVBoxLayout(self)
-        main.setContentsMargins(22, 18, 22, 18)
-        main.setSpacing(14)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 24, 24, 24)
+        root.setSpacing(14)
 
-        top = QHBoxLayout()
-        self.header_lbl = QLabel("МЭТЧ!")
-        self.header_lbl.setStyleSheet("font-size: 22px; font-weight: bold; color: #d4a33d;")
-        back_btn = QPushButton("Искать еще")
-        back_btn.clicked.connect(self.back_requested.emit)
-        top.addWidget(self.header_lbl)
-        top.addStretch()
-        top.addWidget(back_btn)
-        main.addLayout(top)
+        banner = QLabel("🎉 ИДЕАЛЬНОЕ СОВПАДЕНИЕ (MATCH)!")
+        banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        banner.setStyleSheet("font-size: 24px; font-weight: bold; color: #2e8b57;")
+        root.addWidget(banner)
 
-        if HAS_WEBENGINE:
-            self.player = QWebEngineView()
-            self.player.setMinimumHeight(390)
-            main.addWidget(self.player, stretch=1)
-        else:
-            self.player = None
-            fallback = QLabel(
-                "Модуль PyQt6-WebEngine не установлен — установите его командой `pip install PyQt6-WebEngine`,\n"
-                "или откройте трейлер в браузере кнопкой ниже."
-            )
-            fallback.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            fallback.setStyleSheet("background-color: #262628; border-radius: 12px; padding: 30px;")
-            main.addWidget(fallback, stretch=1)
-
-        main.addLayout(self._build_sync_row())
-        main.addWidget(self._build_watch_card())
-
-    def _build_sync_row(self) -> QHBoxLayout:
-        row = QHBoxLayout()
-        play_btn = QPushButton("▶ Play для всей комнаты")
-        play_btn.setObjectName("PrimaryBtn")
-        play_btn.clicked.connect(lambda: self.sync_requested.emit("play"))
-
-        pause_btn = QPushButton("⏸ Pause для всей комнаты")
-        pause_btn.clicked.connect(lambda: self.sync_requested.emit("pause"))
-
-        open_btn = QPushButton("Открыть трейлер в браузере")
-        open_btn.clicked.connect(self._open_trailer_external)
-
-        self.sync_status_lbl = QLabel("")
-        self.sync_status_lbl.setStyleSheet("color: #9e9ea4;")
-
-        row.addWidget(play_btn)
-        row.addWidget(pause_btn)
-        row.addWidget(open_btn)
-        row.addStretch()
-        row.addWidget(self.sync_status_lbl)
-        return row
-
-    def _build_watch_card(self) -> QFrame:
         card = QFrame()
         card.setObjectName("Card")
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(16, 12, 16, 12)
-        title = QLabel("Где посмотреть фильм полностью:")
-        title.setStyleSheet("font-weight: bold; color: #cccccc; background: transparent;")
-        lay.addWidget(title)
+        hbox = QHBoxLayout(card)
+        hbox.setContentsMargins(20, 20, 20, 20)
+        hbox.setSpacing(20)
 
-        self.watch_links_row = QHBoxLayout()
-        self.watch_links_row.setSpacing(10)
-        lay.addLayout(self.watch_links_row)
-        return card
+        self.poster_lbl = QLabel("Постер")
+        self.poster_lbl.setFixedSize(220, 330)
+        self.poster_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.poster_lbl.setWordWrap(True)
+        self.poster_lbl.setStyleSheet(
+            "background-color: #18181d; border: 1px solid #32323c; border-radius: 10px; color: #8c8c96; font-weight: bold;"
+        )
+        hbox.addWidget(self.poster_lbl, 0, Qt.AlignmentFlag.AlignTop)
 
-    # ---- публичный интерфейс ----
-    def open_movie(self, movie: dict):
-        self.matched_movie = movie
-        self.header_lbl.setText(f"МЭТЧ! Смотрим: {movie['title']} ({movie.get('year', '')})")
-        self.sync_status_lbl.setText("Трейлер загружен")
+        lay = QVBoxLayout()
+        lay.setSpacing(10)
 
-        if self.player is not None:
-            trailer_id = movie.get("trailer_id", "")
-            if trailer_id:
-                self.player.setHtml(PLAYER_HTML.format(trailer_id=trailer_id), QUrl("https://www.youtube.com"))
-            else:
-                self.player.setHtml(NO_TRAILER_HTML)
+        self.title_lbl = QLabel("")
+        self.title_lbl.setStyleSheet("font-size: 22px; font-weight: bold; color: #d4a33d; background: transparent;")
+        self.title_lbl.setWordWrap(True)
 
-        while self.watch_links_row.count():
-            item = self.watch_links_row.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+        self.browser = QTextBrowser()
+        self.browser.setOpenExternalLinks(True)
+        self.browser.setStyleSheet("background-color: #18181d; border-radius: 8px; padding: 10px;")
 
-        for link in movie.get("watch_links", []):
-            btn = QPushButton(f"Смотреть на {link['name']}")
-            btn.clicked.connect(lambda checked=False, url=link["url"]: QDesktopServices.openUrl(QUrl(url)))
-            self.watch_links_row.addWidget(btn)
-        self.watch_links_row.addStretch()
+        trailer_btn = QPushButton("🎬 Открыть трейлер на YouTube")
+        trailer_btn.clicked.connect(self._open_trailer)
 
-    def apply_player_state(self, state: str):
-        if self.player is not None:
-            js_func = "playVideo" if state == "play" else "pauseVideo"
-            self.player.page().runJavaScript(f"controlVideo('{js_func}');")
+        lay.addWidget(self.title_lbl)
+        lay.addWidget(self.browser, 1)
+        lay.addWidget(trailer_btn)
+        hbox.addLayout(lay, 1)
+        root.addWidget(card, 1)
 
-    def set_sync_status(self, text: str):
-        self.sync_status_lbl.setText(text)
+        actions = QHBoxLayout()
+        self.cont_btn = QPushButton("Продолжить свайпы")
+        self.cont_btn.clicked.connect(self.continue_swiping_requested.emit)
 
-    def _open_trailer_external(self):
-        if self.matched_movie:
-            url = self.matched_movie.get("trailer_watch_url", "")
-            if url:
-                QDesktopServices.openUrl(QUrl(url))
+        self.room_btn = QPushButton("Вернуться в комнату (хост)")
+        self.room_btn.setObjectName("PrimaryBtn")
+        self.room_btn.clicked.connect(self.return_to_room_requested.emit)
+
+        leave_btn = QPushButton("Выйти в лобби")
+        leave_btn.clicked.connect(self.leave_room_requested.emit)
+
+        actions.addWidget(self.cont_btn)
+        actions.addWidget(self.room_btn)
+        actions.addWidget(leave_btn)
+        root.addLayout(actions)
+
+    def set_movie(self, movie: dict, is_host: bool, allow_continue: bool = True):
+        self._movie = movie
+        self.title_lbl.setText(f"{movie.get('title', '')} ({movie.get('year', '')}) — ⭐ {movie.get('rating', 0.0)}")
+        self.browser.setHtml(format_movie_html(movie))
+        asyncio.ensure_future(load_poster_into_label(self.poster_lbl, movie.get("poster", ""), movie.get("title", "")))
+        self.cont_btn.setVisible(allow_continue)
+        self.room_btn.setEnabled(is_host)
+
+    def _open_trailer(self):
+        if not self._movie:
+            return
+        tid = self._movie.get("trailer_id")
+        url = (
+            f"https://www.youtube.com/watch?v={tid}"
+            if tid
+            else f"https://www.youtube.com/results?search_query={urllib.parse.quote(self._movie.get('title', '') + ' трейлер')}"
+        )
+        QDesktopServices.openUrl(QUrl(url))
